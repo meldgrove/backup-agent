@@ -416,3 +416,8 @@ pulls only missing images:
   pull the agent's image with each app update. After updating the updater,
   run the host setup again.
 - Otherwise: `docker compose pull backup-agent && docker compose up -d`.
+
+## License
+
+Licensed under the [GNU Affero General Public License, version 3 only](LICENSE)
+(`AGPL-3.0-only`).

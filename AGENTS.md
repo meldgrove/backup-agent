@@ -54,5 +54,4 @@ Releases: Actions → Release → Run workflow (shared Meldgrove workflow; see
 
 ## Writing
 
-Concise, plain US English; short sentences. The license is not chosen yet:
-add no license file or text.
+Concise, plain US English; short sentences. License: AGPL-3.0-only.
