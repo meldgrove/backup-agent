@@ -55,4 +55,4 @@ jobs:
       license: AGPL-3.0-only
       upgrade_doc: README.md
       title: Meldgrove Backup Agent
-      description: "Backs up a self-hosted Meldgrove app for Meldgrove Backups: when asked, it streams a pg_dump of the app's database and the files of its volumes over HTTPS."
+      description: "Backs up a self-hosted Meldgrove app for Meldgrove Backup: when asked, it streams a pg_dump of the app's database and the files of its volumes over HTTPS."

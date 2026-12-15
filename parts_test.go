@@ -80,7 +80,7 @@ func TestPartWriterSendsNoEmptyLastPart(t *testing.T) {
 }
 
 func TestPartWriterStopsAfterAFailedPart(t *testing.T) {
-	failure := errors.New("Backups ended the job")
+	failure := errors.New("Backup ended the job")
 	calls := 0
 	w := newPartWriter(4, func(n int, data []byte, sha string) error {
 		calls++

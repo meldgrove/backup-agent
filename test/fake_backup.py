@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A fake Meldgrove Backups for test/run.sh: the agent protocol, version 1.
+"""A fake Meldgrove Backup for test/run.sh: the agent protocol, version 1.
 
-Usage: fake_backups.py PORT STATE_DIR (the token comes from FAKE_TOKEN).
-It answers 400 to a poll whose app.secrets Backups would refuse.
+Usage: fake_backup.py PORT STATE_DIR (the token comes from FAKE_TOKEN).
+It answers 400 to a poll whose app.secrets Backup would refuse.
 
 The state folder steers it and holds what it received:
   job          when present, the next poll that is no check hands out a job
@@ -34,7 +34,7 @@ SECRET_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")
 
 
 def valid_poll(request):
-    """The poll body as Backups checks it; app.secrets defaults to []."""
+    """The poll body as Backup checks it; app.secrets defaults to []."""
     secrets = request.get("app", {}).get("secrets", [])
     return isinstance(secrets, list) and len(secrets) <= 20 and all(
         isinstance(name, str) and SECRET_NAME.fullmatch(name) for name in secrets)

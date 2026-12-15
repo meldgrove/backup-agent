@@ -29,7 +29,7 @@ var (
 // maxMessage is the longest message /fail takes, in characters.
 const maxMessage = 500
 
-// failMessage turns an error into a message for Backups: without secrets,
+// failMessage turns an error into a message for Backup: without secrets,
 // without anything that looks like a URL or a password, one line of at most
 // 500 characters.
 func failMessage(text string, secrets []string) string {

@@ -224,7 +224,7 @@ func TestArchiveFailsOnAFolderItCannotRead(t *testing.T) {
 			continue
 		}
 		if got := failMessage(err.Error(), nil); got != c.want {
-			t.Errorf("%s: the message for Backups changed: %q", c.denied, got)
+			t.Errorf("%s: the message for Backup changed: %q", c.denied, got)
 		}
 		if !strings.Contains(logs.String(), "level=ERROR") || !strings.Contains(logs.String(), "volume=private_data path="+c.path+" ") {
 			t.Errorf("%s: the folder was not logged with its path:\n%s", c.denied, logs)

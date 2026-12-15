@@ -10,12 +10,12 @@ import (
 )
 
 func TestLoadConfig(t *testing.T) {
-	env := map[string]string{"BACKUP_URL": "https://backups.example.org/", "BACKUP_TOKEN": testToken, "DATABASE_URL": "postgres://app:pw@db/app", "LOG_LEVEL": "DEBUG"}
+	env := map[string]string{"BACKUP_URL": "https://backup.example.org/", "BACKUP_TOKEN": testToken, "DATABASE_URL": "postgres://app:pw@db/app", "LOG_LEVEL": "DEBUG"}
 	cfg, err := LoadConfig(func(name string) string { return env[name] })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.URL != "https://backups.example.org" || cfg.DataDir != "/data" || cfg.TmpDir != "/tmp" || cfg.LogLevel != slog.LevelDebug || cfg.Version != "development" {
+	if cfg.URL != "https://backup.example.org" || cfg.DataDir != "/data" || cfg.TmpDir != "/tmp" || cfg.LogLevel != slog.LevelDebug || cfg.Version != "development" {
 		t.Errorf("cfg %+v", cfg)
 	}
 	idle, err := LoadConfig(func(string) string { return "" })
@@ -26,14 +26,14 @@ func TestLoadConfig(t *testing.T) {
 
 func TestLoadConfigRejects(t *testing.T) {
 	for _, bad := range []map[string]string{
-		{"BACKUP_URL": "backups.example.org", "BACKUP_TOKEN": testToken},
-		{"BACKUP_URL": "ftp://backups.example.org", "BACKUP_TOKEN": testToken},
-		{"BACKUP_URL": "https://user:pw@backups.example.org", "BACKUP_TOKEN": testToken},
-		{"BACKUP_URL": "https://backups.example.org?a=b", "BACKUP_TOKEN": testToken},
-		{"BACKUP_URL": "https://backups.example.org"},
-		{"BACKUP_URL": "https://backups.example.org", "BACKUP_TOKEN": testToken + " "},
-		{"BACKUP_URL": "https://backups.example.org", "BACKUP_TOKEN": "mgb_short"},
-		{"BACKUP_URL": "https://backups.example.org", "BACKUP_TOKEN": "\"" + testToken + "\""},
+		{"BACKUP_URL": "backup.example.org", "BACKUP_TOKEN": testToken},
+		{"BACKUP_URL": "ftp://backup.example.org", "BACKUP_TOKEN": testToken},
+		{"BACKUP_URL": "https://user:pw@backup.example.org", "BACKUP_TOKEN": testToken},
+		{"BACKUP_URL": "https://backup.example.org?a=b", "BACKUP_TOKEN": testToken},
+		{"BACKUP_URL": "https://backup.example.org"},
+		{"BACKUP_URL": "https://backup.example.org", "BACKUP_TOKEN": testToken + " "},
+		{"BACKUP_URL": "https://backup.example.org", "BACKUP_TOKEN": "mgb_short"},
+		{"BACKUP_URL": "https://backup.example.org", "BACKUP_TOKEN": "\"" + testToken + "\""},
 		{"DATABASE_URL": "mysql://app:secret-password@db/app"},
 		{"DATABASE_URL": "secret-password"},
 		{"LOG_LEVEL": "loud"},

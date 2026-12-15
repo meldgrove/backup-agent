@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Agent asks Backups for jobs and runs them, one at a time.
+// Agent asks Backup for jobs and runs them, one at a time.
 type Agent struct {
 	cfg     Config
 	client  *Client
@@ -49,7 +49,7 @@ func NewAgent(cfg Config, log *slog.Logger) *Agent {
 	}
 }
 
-// Run polls until ctx ends, and runs each job Backups hands out. Without
+// Run polls until ctx ends, and runs each job Backup hands out. Without
 // BACKUP_URL it only waits.
 func (a *Agent) Run(ctx context.Context) int {
 	if a.cfg.URL == "" {
@@ -57,7 +57,7 @@ func (a *Agent) Run(ctx context.Context) int {
 		<-ctx.Done()
 		return 0
 	}
-	a.log.Info("Backup agent started.", "version", a.cfg.Version, "backups", a.cfg.URL, "app", a.cfg.AppName,
+	a.log.Info("Backup agent started.", "version", a.cfg.Version, "backup", a.cfg.URL, "app", a.cfg.AppName,
 		"database", a.cfg.DatabaseURL != "", "dataDir", a.cfg.DataDir)
 	if strings.HasPrefix(a.cfg.URL, "http://") {
 		a.log.Warn("BACKUP_URL starts with http://: the token and the backups travel unencrypted. Use https:// outside a test.")
@@ -77,11 +77,11 @@ func (a *Agent) Run(ctx context.Context) int {
 // pollState is what the poll loop keeps between polls.
 type pollState struct {
 	interval time.Duration // pollSeconds of the last answer
-	source   string        // the source Backups answered as
+	source   string        // the source Backup answered as
 	problem  string        // the last error, logged once until it changes
 }
 
-// pollOnce asks Backups once and returns the job it handed out, if any.
+// pollOnce asks Backup once and returns the job it handed out, if any.
 func (a *Agent) pollOnce(ctx context.Context, s *pollState) *Job {
 	answer, err := a.client.Poll(ctx, a.pollRequest(false))
 	if ctx.Err() != nil {
@@ -90,24 +90,24 @@ func (a *Agent) pollOnce(ctx context.Context, s *pollState) *Job {
 	if err != nil {
 		switch {
 		case err.Error() == s.problem:
-			a.log.Debug("Backups still does not answer.", "error", err)
+			a.log.Debug("Backup still does not answer.", "error", err)
 		case errors.Is(err, errUnauthorized):
-			a.log.Error("Backups refused the token. The agent asks again later.", "error", err, "wait", s.interval)
+			a.log.Error("Backup refused the token. The agent asks again later.", "error", err, "wait", s.interval)
 		default:
-			a.log.Warn("Backups did not answer. The agent asks again later.", "error", err, "wait", s.interval)
+			a.log.Warn("Backup did not answer. The agent asks again later.", "error", err, "wait", s.interval)
 		}
 		s.problem = err.Error()
 		return nil
 	}
 	if s.problem != "" {
-		a.log.Info("Backups answers again.")
+		a.log.Info("Backup answers again.")
 		s.problem = ""
 	}
 	if answer.PollSeconds > 0 {
 		s.interval = min(max(time.Duration(answer.PollSeconds)*time.Second, minPoll), maxPoll)
 	}
 	if answer.Source.ID != s.source {
-		a.log.Info("Connected to Backups.", "source", answer.Source.Name, "poll", s.interval)
+		a.log.Info("Connected to Backup.", "source", answer.Source.Name, "poll", s.interval)
 		s.source = answer.Source.ID
 	}
 	return answer.Job
@@ -148,14 +148,14 @@ func jitter(d time.Duration) time.Duration {
 	return d + rand.N(d/10)
 }
 
-var errStreamMismatch = errors.New("Backups found other totals than the agent sent (422 stream_mismatch)")
+var errStreamMismatch = errors.New("Backup found other totals than the agent sent (422 stream_mismatch)")
 
-// runJob produces and sends one backup, and reports a failure to Backups
-// unless Backups already knows (410, 401, a mismatch of the totals).
+// runJob produces and sends one backup, and reports a failure to Backup
+// unless Backup already knows (410, 401, a mismatch of the totals).
 func (a *Agent) runJob(ctx context.Context, job Job) {
 	log := a.log.With("job", job.ID)
 	if job.ID == "" {
-		a.log.Error("Backups handed out a job without an id; the agent skips it.")
+		a.log.Error("Backup handed out a job without an id; the agent skips it.")
 		return
 	}
 	start := time.Now()
@@ -166,7 +166,7 @@ func (a *Agent) runJob(ctx context.Context, job Job) {
 		log.Info("Backup sent.", "parts", totals.Parts, "bytes", totals.Bytes, "duration", time.Since(start).Round(time.Second),
 			"warnings", strings.Join(totals.Warnings, "; "))
 	case errors.Is(err, errJobEnded):
-		log.Warn("Backups ended the job, so the agent stopped it.", "error", err)
+		log.Warn("Backup ended the job, so the agent stopped it.", "error", err)
 	case errors.Is(err, errUnauthorized), errors.Is(err, errStreamMismatch):
 		log.Error("The backup failed.", "error", err)
 	case ctx.Err() != nil:
@@ -183,7 +183,7 @@ func (a *Agent) fail(jobID, message string, timeout time.Duration, log *slog.Log
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	if err := a.client.Fail(ctx, jobID, message); err != nil {
-		log.Warn("Backups could not be told that the backup failed.", "error", err)
+		log.Warn("Backup could not be told that the backup failed.", "error", err)
 	}
 }
 
@@ -192,7 +192,7 @@ func (a *Agent) fail(jobID, message string, timeout time.Duration, log *slog.Log
 // stream").
 func (a *Agent) produce(ctx context.Context, job Job, log *slog.Logger) (Totals, error) {
 	if job.PartBytes < minPartBytes || job.PartBytes > maxPartBytes {
-		return Totals{}, fmt.Errorf("Backups asked for parts of %d bytes; the agent sends parts of 1 KiB to 256 MiB", job.PartBytes)
+		return Totals{}, fmt.Errorf("Backup asked for parts of %d bytes; the agent sends parts of 1 KiB to 256 MiB", job.PartBytes)
 	}
 	volumes, err := listVolumes(a.cfg.DataDir)
 	if err != nil {
@@ -245,8 +245,8 @@ func (a *Agent) produce(ctx context.Context, job Job, log *slog.Logger) (Totals,
 	return totals, nil
 }
 
-// dumpDatabase runs pg_dump and tells Backups every heartbeat that the job
-// is alive. When Backups answers that the job ended, pg_dump stops.
+// dumpDatabase runs pg_dump and tells Backup every heartbeat that the job
+// is alive. When Backup answers that the job ended, pg_dump stops.
 func (a *Agent) dumpDatabase(ctx context.Context, jobID, file string) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -265,7 +265,7 @@ func (a *Agent) dumpDatabase(ctx context.Context, jobID, file string) error {
 					return
 				}
 				if err != nil {
-					a.log.Debug("Backups did not take the progress report.", "job", jobID, "error", err)
+					a.log.Debug("Backup did not take the progress report.", "job", jobID, "error", err)
 				}
 			}
 		}

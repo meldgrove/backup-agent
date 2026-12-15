@@ -7,5 +7,5 @@ import "os"
 // "development".
 func version() string { return orDefault(os.Getenv("APP_VERSION"), "development") }
 
-// userAgent names the agent and its version in every request to Backups.
+// userAgent names the agent and its version in every request to Backup.
 func userAgent(version string) string { return "meldgrove-backup-agent/" + version }

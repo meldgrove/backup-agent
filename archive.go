@@ -353,7 +353,7 @@ func (a *archive) unreadableFolder(volume, rel string, info fs.FileInfo, err err
 }
 
 // folderError: a folder of a volume cannot be listed. Its message is for
-// Backups: it names the volume, never the path, because names of files and
+// Backup: it names the volume, never the path, because names of files and
 // folders may hold personal data.
 type folderError struct {
 	volume string

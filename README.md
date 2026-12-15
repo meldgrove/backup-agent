@@ -3,24 +3,24 @@
 Backups of self-hosted Meldgrove apps such as
 [Handbook](https://github.com/meldgrove/handbook) and
 [Logbook](https://github.com/meldgrove/logbook), for
-[Meldgrove Backups](https://github.com/meldgrove/backups). The agent runs as
-one more service in the app's `compose.yaml`. It asks Backups over HTTPS for
-work. When Backups hands out a job, the agent dumps the app's database with
+[Meldgrove Backup](https://github.com/meldgrove/backup). The agent runs as
+one more service in the app's `compose.yaml`. It asks Backup over HTTPS for
+work. When Backup hands out a job, the agent dumps the app's database with
 `pg_dump`, reads the app's volumes, and streams both as one tar archive to
-Backups, in parts. Backups stores the archive with restic.
+Backup, in parts. Backup stores the archive with restic.
 
 ```text
-Backups: a backup is due ─► the agent asks (POST /poll) and gets the job
+Backup: a backup is due ─► the agent asks (POST /poll) and gets the job
 agent: pg_dump to a temporary file ─► tar: manifest.json, db.dump, volumes/…
   ─► PUT part 0, 1, 2 … (16 MiB each, SHA-256 each) ─► POST complete (totals)
-Backups: checks the totals ─► restic snapshot
+Backup: checks the totals ─► restic snapshot
 ```
 
 The agent only reads. It restores nothing, opens no port, needs no Docker
-socket, and only connects out to Backups. It is one Go program without
+socket, and only connects out to Backup. It is one Go program without
 dependencies, plus `pg_dump` 18. It runs as `nobody`, or as the app's user
 (`user:`). `dump-database` writes the database alone to stdout, for a copy
-outside Backups ([Dump the database](#dump-the-database)).
+outside Backup ([Dump the database](#dump-the-database)).
 
 ## Settings
 
@@ -37,7 +37,7 @@ services:
     # Helpdesk runs as node, 1000:1000. Without it: nobody (65534).
     user: "1000:1000"
     environment:
-      # Both from the app's source in Meldgrove Backups. Empty: the agent idles.
+      # Both from the app's source in Meldgrove Backup. Empty: the agent idles.
       BACKUP_URL: ${BACKUP_URL:-}
       BACKUP_TOKEN: ${BACKUP_TOKEN:-}
       # The same database the app uses.
@@ -58,13 +58,13 @@ The agent needs no port and none of the app's other settings. Give it only
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `BACKUP_URL` | empty | Address of Meldgrove Backups, such as `https://backups.example.org`. Empty: the agent logs once that it is idle and waits. |
-| `BACKUP_TOKEN` | empty | The token Backups shows once when an admin adds the app as a source (`mgb_` and 43 more characters). Needed when `BACKUP_URL` is set. |
+| `BACKUP_URL` | empty | Address of Meldgrove Backup, such as `https://backup.example.org`. Empty: the agent logs once that it is idle and waits. |
+| `BACKUP_TOKEN` | empty | The token Backup shows once when an admin adds the app as a source (`mgb_` and 43 more characters). Needed when `BACKUP_URL` is set. |
 | `DATABASE_URL` | empty | The app's PostgreSQL URL (`postgres://` or `postgresql://`). Empty: no database in the backups. |
 | `BACKUP_DATA_DIR` | `/data` | Each directory directly below it is one volume. Missing or empty: no files in the backups. |
-| `APP_NAME` | empty | The app, such as `helpdesk`; shown in Backups. |
-| `APP_IMAGE` | empty | The app's image and tag; shown in Backups and stored in the archive. |
-| `APP_SECRETS` | empty | Names of the app's settings that a restore needs and that are not in the backup, separated by commas, such as `ENCRYPTION_KEY,AUTH_SECRET`. Names only, never values: each a letter or `_`, then letters, digits or `_`, at most 100 characters; spaces around them and repeated names are dropped, the order is kept, and at most 20 different names. Sent to Backups and stored in the archive. |
+| `APP_NAME` | empty | The app, such as `helpdesk`; shown in Backup. |
+| `APP_IMAGE` | empty | The app's image and tag; shown in Backup and stored in the archive. |
+| `APP_SECRETS` | empty | Names of the app's settings that a restore needs and that are not in the backup, separated by commas, such as `ENCRYPTION_KEY,AUTH_SECRET`. Names only, never values: each a letter or `_`, then letters, digits or `_`, at most 100 characters; spaces around them and repeated names are dropped, the order is kept, and at most 20 different names. Sent to Backup and stored in the archive. |
 | `BACKUP_TMP_DIR` | `/tmp` | Where the database dump waits until it is sent. Needs room for one dump. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 
@@ -74,8 +74,8 @@ process list.
 
 To set it up:
 
-1. In Meldgrove Backups, add the app as a source of the kind "app". Copy the
-   token; Backups shows it only once.
+1. In Meldgrove Backup, add the app as a source of the kind "app". Copy the
+   token; Backup shows it only once.
 2. Put `BACKUP_URL` and `BACKUP_TOKEN` in the app's `.env`.
 3. `docker compose up -d`, then check it (below).
 
@@ -95,7 +95,7 @@ ok       Volume attachments: 1204 files, 3.1 GB.
 ok       Temporary folder /tmp: writable, 12.4 GB free; it needs room for one dump.
 ok       pg_dump (PostgreSQL) 18.7
 ok       Database: answers (PostgreSQL 18.1).
-ok       Backups: answers, as the source "Helpdesk"; the agent asks every 60 s.
+ok       Backup: answers, as the source "Helpdesk"; the agent asks every 60 s.
 ```
 
 It walks each volume as a backup would, links not followed, and opens each
@@ -106,7 +106,7 @@ test the database, and runs no backup. The log
 (`docker compose logs backup-agent`) shows each backup:
 
 ```text
-level=INFO msg="Connected to Backups." source=Helpdesk poll=1m0s
+level=INFO msg="Connected to Backup." source=Helpdesk poll=1m0s
 level=INFO msg="Backup started." job=4f0c… partBytes=16777216
 level=INFO msg="Database dumped." job=4f0c… bytes=48211337 duration=3s serverVersion=18.1
 level=INFO msg="Backup sent." job=4f0c… parts=4 bytes=61530112 duration=9s warnings=""
@@ -168,11 +168,11 @@ their usage and exit with 2.
   `user: "10001:10001"`.
 - **A folder the agent cannot read fails the backup**, as does one whose
   entries it cannot reach (listed but not entered), because a backup
-  without it would look complete. Backups shows the volume and how to fix
+  without it would look complete. Backup shows the volume and how to fix
   it, but not the folder's path: names of files and folders may hold
   personal data. The agent's log has the path.
 - **A file the agent cannot read** is skipped, logged with its path, and
-  reported to Backups as a warning, such as "2 files could not be read".
+  reported to Backup as a warning, such as "2 files could not be read".
 - **Consistency:** the database is dumped first, then the files are read.
   Files the dump refers to exist when they are read. The files are read
   while the app runs; a file that changes while it is read is counted as a
@@ -186,9 +186,9 @@ their usage and exit with 2.
 
 ## Restore
 
-A restore is done by hand. Backups keeps each backup as the file
+A restore is done by hand. Backup keeps each backup as the file
 `/backup.tar` of a restic snapshot. These are the generic steps. The app's
-own deployment guide may require more; for example, Reimbursements keeps
+own deployment guide may require more; for example, Reimbursement keeps
 its web service stopped and runs purges after a restore.
 
 ```sh
@@ -225,7 +225,7 @@ a newer one that migrates the database at its start.
 
 ## Protocol
 
-Version 1 of the contract between the agent and Meldgrove Backups. Other
+Version 1 of the contract between the agent and Meldgrove Backup. Other
 agents may implement it.
 
 ### Requests
@@ -264,10 +264,10 @@ The heartbeat and the job pickup:
 
 `app.secrets` holds the names of `APP_SECRETS`, `[]` when it is empty: at
 most 20 names that match `^[A-Za-z_][A-Za-z0-9_]{0,99}$`. Older agents do
-not send it; Backups then takes `[]`. `database` is true when
+not send it; Backup then takes `[]`. `database` is true when
 `DATABASE_URL` is set. `volumes` names the directories below
 `BACKUP_DATA_DIR`, sorted. The `check` command adds `"check": true`:
-Backups then answers as usual but hands out no job.
+Backup then answers as usual but hands out no job.
 
 ```json
 {
@@ -277,7 +277,7 @@ Backups then answers as usual but hands out no job.
 }
 ```
 
-With a job: `"job": { "id": "uuid", "partBytes": 16777216 }`. Backups marks a
+With a job: `"job": { "id": "uuid", "partBytes": 16777216 }`. Backup marks a
 job as running when it hands it out, and hands it out only once. The agent
 runs it at once, and polls again `pollSeconds` after it ended.
 
@@ -337,18 +337,18 @@ from 1 KiB to 256 MiB; any other fails the job.
 
 - `204`: stored. The same `n` again (after a lost answer) with the same
   SHA-256 is `204`, stored once.
-- `409` `out_of_order`, with the part Backups expects in the error:
+- `409` `out_of_order`, with the part Backup expects in the error:
   `{ "error": { "code": "out_of_order", "message": "…", "expected": 3 } }`.
   When it expects the next part, the agent counts this part as stored.
   Otherwise the job fails (`/fail`): the agent keeps only the current part.
 - `422` `checksum_mismatch`: the part was damaged on the way; the agent sends
   it again.
-- `410` `job_ended`: the job was cancelled or failed in Backups, or Backups
+- `410` `job_ended`: the job was cancelled or failed in Backup, or Backup
   restarted. The agent stops and does not call `/fail`.
 
 A network error, `5xx`, `408`, `429` and `422` send the same part again
 after 1 s, 2 s, 4 s … at most 60 s, up to 10 attempts. Then the job fails
-(`/fail`, if Backups answers). Each attempt may take 10 minutes: Backups
+(`/fail`, if Backup answers). Each attempt may take 10 minutes: Backup
 answers only after restic took the part.
 
 ### `POST /jobs/{jobId}/progress`
@@ -356,7 +356,7 @@ answers only after restic took the part.
 While `pg_dump` runs, before the first part, the agent reports every 5
 minutes that the job is alive: `{ "stage": "database", "bytes": 1048576 }`
 (the dump so far). `204`. On `410` the agent stops `pg_dump` and does not
-call `/fail`. A Backups without this endpoint (`404`) is no error.
+call `/fail`. A Backup server without this endpoint (`404`) is no error.
 
 ### `POST /jobs/{jobId}/complete`
 
@@ -364,9 +364,9 @@ call `/fail`. A Backups without this endpoint (`404`) is no error.
 { "parts": 12, "bytes": 190000000, "sha256": "<hex SHA-256 of the whole stream>", "warnings": ["2 files could not be read"] }
 ```
 
-`warnings` is `[]` without warnings. `202`: Backups checks the totals and
+`warnings` is `[]` without warnings. `202`: Backup checks the totals and
 finishes the snapshot; the job is done. `422` `stream_mismatch`: the totals
-differ, and the run fails in Backups. `410` as above. Network errors and
+differ, and the run fails in Backup. `410` as above. Network errors and
 `5xx` are tried again like parts.
 
 ### `POST /jobs/{jobId}/fail`
@@ -377,24 +377,24 @@ characters and no secrets: no token, no database URL or password, nothing
 that looks like a URL. `204`. When the agent is stopped (`SIGTERM`) during a
 job, the message is "The agent was stopped".
 
-### What Backups does
+### What Backup does
 
-- A token belongs to one source; Backups stores only its SHA-256.
+- A token belongs to one source; Backup stores only its SHA-256.
 - A job is handed out only while no maintenance (forget, prune, check) runs.
 - A job that is not picked up within 2 hours of its planned time fails. A
   job with no part (or progress report) for 60 minutes fails.
 - Each part goes into `restic backup --stdin --stdin-filename backup.tar`;
-  Backups answers `204` only after restic took it. It closes restic's input
+  Backup answers `204` only after restic took it. It closes restic's input
   only after `/complete` matched the totals, so no incomplete snapshot is
   written.
-- Reverse proxies in front of Backups must accept request bodies of
+- Reverse proxies in front of Backup must accept request bodies of
   `partBytes` (16 MiB by default).
 
 ## Development
 
 ```sh
 go test ./...   # unit tests (Go 1.27; or in docker run golang:1.27-alpine)
-test/run.sh     # end to end: the image, PostgreSQL 18 and a fake Backups (Docker, Python 3, jq)
+test/run.sh     # end to end: the image, PostgreSQL 18 and a fake Backup (Docker, Python 3, jq)
 ```
 
 ## Releases

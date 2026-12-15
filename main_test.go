@@ -11,7 +11,7 @@ import (
 )
 
 func TestWrongSettingsLeaveTheAgentIdle(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	env := map[string]string{"BACKUP_URL": f.server.URL, "BACKUP_TOKEN": testToken, "BACKUP_DATA_DIR": t.TempDir(),
 		"DATABASE_URL": "mysql://app:secret-password@db/app"}
 	getenv := func(name string) string { return env[name] }
@@ -78,7 +78,7 @@ func TestDumpDatabaseWritesTheDumpToStdout(t *testing.T) {
 	bin, record := fakePgDump(t, `printf 'PGDMP and the rest'`)
 	t.Setenv("BACKUP_TOKEN", testToken)
 	t.Setenv("DATABASE_URL", "postgres://other@db/other")
-	// Only DATABASE_URL counts: Backups' settings may be empty or wrong.
+	// Only DATABASE_URL counts: Backup' settings may be empty or wrong.
 	env := map[string]string{"DATABASE_URL": "postgresql://app:s3cr%40t@db:5432/app?sslmode=disable", "BACKUP_URL": "not a URL", "LOG_LEVEL": "loud"}
 	var out, errOut bytes.Buffer
 	if code := dumpDatabase(context.Background(), func(name string) string { return env[name] }, bin, &out, &errOut); code != 0 {
