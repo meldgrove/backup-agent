@@ -15,7 +15,7 @@ import (
 )
 
 // Client speaks the agent protocol, version 1 (README.md, "Protocol"), with
-// Meldgrove Backups.
+// Meldgrove Backup.
 type Client struct {
 	base      string // BACKUP_URL + /api/agent/v1
 	token     string
@@ -29,27 +29,27 @@ type Client struct {
 
 const (
 	callTimeout = time.Minute
-	// partTimeout: Backups answers a part only after restic took it.
+	// partTimeout: Backup answers a part only after restic took it.
 	partTimeout  = 10 * time.Minute
 	partAttempts = 10
 	failAttempts = 3
 )
 
 var (
-	errUnauthorized = errors.New("Backups refused the token (HTTP 401): check BACKUP_TOKEN, and that the source still exists in Backups")
-	errJobEnded     = errors.New("Backups ended the job (HTTP 410)")
+	errUnauthorized = errors.New("Backup refused the token (HTTP 401): check BACKUP_TOKEN, and that the source still exists in Backup")
+	errJobEnded     = errors.New("Backup ended the job (HTTP 410)")
 )
 
-// apiError is an answer of Backups other than the expected one.
+// apiError is an answer of Backup other than the expected one.
 type apiError struct {
 	Status   int
 	Code     string
 	Message  string
-	Expected *int // 409 out_of_order: the part Backups expects
+	Expected *int // 409 out_of_order: the part Backup expects
 }
 
 func (e *apiError) Error() string {
-	text := fmt.Sprintf("Backups answered HTTP %d", e.Status)
+	text := fmt.Sprintf("Backup answered HTTP %d", e.Status)
 	if e.Code != "" {
 		text += " (" + e.Code + ")"
 	}
@@ -181,7 +181,7 @@ type PollRequest struct {
 	App      AppInfo   `json:"app"`
 	Database bool      `json:"database"`
 	Volumes  []string  `json:"volumes"`
-	// Check: the check command asks; Backups hands out no job.
+	// Check: the check command asks; Backup hands out no job.
 	Check bool `json:"check,omitempty"`
 }
 
@@ -215,7 +215,7 @@ func (c *Client) Poll(ctx context.Context, request PollRequest) (PollAnswer, err
 		return answer, parseError(status, data)
 	}
 	if err := json.Unmarshal(data, &answer); err != nil {
-		return answer, fmt.Errorf("Backups answered the poll with something other than its JSON: %w", err)
+		return answer, fmt.Errorf("Backup answered the poll with something other than its JSON: %w", err)
 	}
 	return answer, nil
 }
@@ -224,7 +224,7 @@ func jobPath(jobID string) string { return "/jobs/" + url.PathEscape(jobID) }
 
 // PutPart sends part n of the stream, with retries: network errors, 5xx
 // and 422 (damaged on the way) are sent again, the same part with the same
-// checksum. 409 that expects the next part means Backups has this one.
+// checksum. 409 that expects the next part means Backup has this one.
 func (c *Client) PutPart(ctx context.Context, jobID string, n int, data []byte, sha string) error {
 	path := jobPath(jobID) + "/parts/" + strconv.Itoa(n)
 	header := map[string]string{"X-Part-Sha256": sha}
@@ -244,10 +244,10 @@ func (c *Client) PutPart(ctx context.Context, jobID string, n int, data []byte, 
 		e := parseError(status, body)
 		switch {
 		case status == http.StatusConflict && e.Expected != nil && *e.Expected == n+1:
-			c.log.Debug("Backups already has the part.", attrs...)
+			c.log.Debug("Backup already has the part.", attrs...)
 			return false, nil
 		case status == http.StatusConflict && e.Expected != nil:
-			return false, fmt.Errorf("Backups expected part %d, the agent sent part %d", *e.Expected, n)
+			return false, fmt.Errorf("Backup expected part %d, the agent sent part %d", *e.Expected, n)
 		case status == http.StatusUnprocessableEntity:
 			return true, e // checksum_mismatch: send it again
 		}
@@ -297,9 +297,9 @@ func (c *Client) Fail(ctx context.Context, jobID, message string) error {
 	})
 }
 
-// Progress tells Backups that the job is alive while pg_dump runs, before
+// Progress tells Backup that the job is alive while pg_dump runs, before
 // the first part: stage "database" and the bytes of the dump so far. One
-// attempt; a Backups without this endpoint (404) is no error.
+// attempt; a Backup without this endpoint (404) is no error.
 func (c *Client) Progress(ctx context.Context, jobID, stage string, bytes int64) error {
 	status, body, err := c.sendJSON(ctx, callTimeout, jobPath(jobID)+"/progress", map[string]any{"stage": stage, "bytes": bytes})
 	switch {

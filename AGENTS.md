@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Meldgrove Backup Agent is the sidecar that backs up one Meldgrove app for
-Meldgrove Backups (`meldgrove/backups`). When Backups hands out a job, it
-streams a tar archive of the app's `pg_dump` and its volumes to Backups, in
+Meldgrove Backup (`meldgrove/backup`). When Backup hands out a job, it
+streams a tar archive of the app's `pg_dump` and its volumes to Backup, in
 parts, over HTTPS. `README.md` is the user documentation and the public
 contract of the protocol.
 
@@ -20,14 +20,14 @@ dump.go         runs pg_dump; its error lines; the server version from the dump
 check.go        the check command
 redact.go       keeps secrets out of logs and failure messages; the logger
 version.go      the version (APP_VERSION of the image) and the User-Agent
-*_test.go       unit tests; fake_test.go is a fake Backups (httptest)
-test/run.sh     end to end: the image, PostgreSQL 18, test/fake_backups.py
+*_test.go       unit tests; fake_test.go is a fake Backup (httptest)
+test/run.sh     end to end: the image, PostgreSQL 18, test/fake_backup.py
 ```
 
 ## Rules
 
 - **The protocol is a contract.** A change goes into `README.md`
-  ("Protocol"), this agent and `meldgrove/backups` together.
+  ("Protocol"), this agent and `meldgrove/backup` together.
 - **No secrets in logs or messages:** never `BACKUP_TOKEN`, `DATABASE_URL`
   or a password. Log only through the logger of `newLogger`; messages for
   `/fail` pass `failMessage`. The password reaches `pg_dump` in

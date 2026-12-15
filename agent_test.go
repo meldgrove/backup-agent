@@ -13,7 +13,7 @@ import (
 )
 
 func TestPollSendsTheAppAndItsVolumes(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, _ := testAgent(t, f, map[string]string{"DATABASE_URL": "postgres://app:pw@db/app", "APP_SECRETS": " ENCRYPTION_KEY, AUTH_SECRET,,ENCRYPTION_KEY"})
 	writeFiles(t, agent.cfg.DataDir, map[string]string{"uploads/a": "a", "files/b": "b", "stray": "x"})
 	answer, err := agent.client.Poll(context.Background(), agent.pollRequest(false))
@@ -39,13 +39,13 @@ func TestPollSendsTheAppAndItsVolumes(t *testing.T) {
 	}
 }
 
-func testAgentOnly(t *testing.T, f *fakeBackups) *Agent {
+func testAgentOnly(t *testing.T, f *fakeBackup) *Agent {
 	agent, _, _ := testAgent(t, f, nil)
 	return agent
 }
 
 func TestPollWithAWrongToken(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, logs, _ := testAgent(t, f, map[string]string{"BACKUP_TOKEN": "mgb_" + strings.Repeat("x", 43)})
 	if _, err := agent.client.Poll(context.Background(), agent.pollRequest(false)); !errors.Is(err, errUnauthorized) {
 		t.Fatalf("Poll = %v, want errUnauthorized", err)
@@ -56,7 +56,7 @@ func TestPollWithAWrongToken(t *testing.T) {
 			t.Fatal("a job without a valid token")
 		}
 	}
-	if n := strings.Count(logs.String(), `msg="Backups refused the token`); n != 1 {
+	if n := strings.Count(logs.String(), `msg="Backup refused the token`); n != 1 {
 		t.Errorf("the refusal was logged %d times, want once:\n%s", n, logs)
 	}
 	if state.interval != defaultPoll {
@@ -65,7 +65,7 @@ func TestPollWithAWrongToken(t *testing.T) {
 }
 
 func TestPollSecondsSetTheInterval(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, _ := testAgent(t, f, nil)
 	state := pollState{interval: defaultPoll}
 	for _, c := range []struct {
@@ -106,7 +106,7 @@ func TestIdleWithoutBackupURL(t *testing.T) {
 }
 
 // jobAgent is an agent with a job waiting at f and a volume of files.
-func jobAgent(t *testing.T, f *fakeBackups, env map[string]string) (*Agent, *lockedBuffer, *[]time.Duration) {
+func jobAgent(t *testing.T, f *fakeBackup, env map[string]string) (*Agent, *lockedBuffer, *[]time.Duration) {
 	agent, logs, waits := testAgent(t, f, env)
 	writeFiles(t, agent.cfg.DataDir, map[string]string{
 		"files/notes.txt": strings.Repeat("notes ", 700),
@@ -128,7 +128,7 @@ func runOneJob(t *testing.T, agent *Agent) {
 }
 
 func TestJobSendsPartsInOrderAndCompletes(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, logs, waits := jobAgent(t, f, nil)
 	f.faults[1] = []string{"500"}
 	f.faults[2] = []string{"store-500"} // stored; the agent sends it again
@@ -168,7 +168,7 @@ func TestJobSendsPartsInOrderAndCompletes(t *testing.T) {
 }
 
 func TestJobGivesUpAfterTenAttemptsAndFails(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, waits := jobAgent(t, f, nil)
 	f.faults[1] = []string{"500", "500", "500", "500", "500", "500", "500", "500", "500", "500"}
 	runOneJob(t, agent)
@@ -193,18 +193,18 @@ func TestJobGivesUpAfterTenAttemptsAndFails(t *testing.T) {
 }
 
 func TestJobOutOfOrder(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, _ := jobAgent(t, f, nil)
 	f.faults[2] = []string{"409:0"}
 	runOneJob(t, agent)
-	if f.complete != nil || len(f.fails) != 1 || !strings.Contains(f.fails[0], "Backups expected part 0, the agent sent part 2") {
+	if f.complete != nil || len(f.fails) != 1 || !strings.Contains(f.fails[0], "Backup expected part 0, the agent sent part 2") {
 		t.Errorf("complete %+v, fails %q", f.complete, f.fails)
 	}
 }
 
-func TestJobEndedOrRefusedByBackups(t *testing.T) {
+func TestJobEndedOrRefusedByBackup(t *testing.T) {
 	for _, fault := range []string{"410", "401"} {
-		f := newFakeBackups(t)
+		f := newFakeBackup(t)
 		agent, logs, _ := jobAgent(t, f, nil)
 		f.faults[1] = []string{fault}
 		runOneJob(t, agent)
@@ -215,7 +215,7 @@ func TestJobEndedOrRefusedByBackups(t *testing.T) {
 }
 
 func TestStreamMismatchIsNotReportedAgain(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, logs, _ := jobAgent(t, f, nil)
 	f.completeStatus = 422
 	runOneJob(t, agent)
@@ -225,7 +225,7 @@ func TestStreamMismatchIsNotReportedAgain(t *testing.T) {
 }
 
 func TestPartBytesOutOfRange(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, _ := jobAgent(t, f, nil)
 	f.job.PartBytes = 1 << 30
 	runOneJob(t, agent)
@@ -235,7 +235,7 @@ func TestPartBytesOutOfRange(t *testing.T) {
 }
 
 func TestStopDuringAJobReportsTheFailure(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, _ := jobAgent(t, f, nil)
 	f.faults[0] = []string{"block"}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -299,7 +299,7 @@ func pg18HeaderBytes(t *testing.T) []byte {
 }
 
 func TestJobWithDatabase(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, logs, _ := jobAgent(t, f, map[string]string{"DATABASE_URL": "postgresql://app:s3cr%40t@db:5432/app?sslmode=disable"})
 	fixture := filepath.Join(t.TempDir(), "fixture")
 	if err := os.WriteFile(fixture, append(pg18HeaderBytes(t), []byte("rest of the dump")...), 0o600); err != nil {
@@ -333,7 +333,7 @@ func TestJobWithDatabase(t *testing.T) {
 }
 
 func TestPgDumpFailureIsReportedWithoutSecrets(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, logs, _ := jobAgent(t, f, map[string]string{"DATABASE_URL": "postgres://app:hunter2-secret@db/app"})
 	agent.pgDump, _ = fakePgDump(t, `echo 'pg_dump: warning: something' >&2
 echo 'pg_dump: error: connection to server at "db" failed: FATAL:  password authentication failed for user "app" (postgres://app:hunter2-secret@db/app) password=hunter2-secret' >&2
@@ -357,8 +357,8 @@ exit 1`)
 	}
 }
 
-func TestDumpStopsWhenBackupsEndsTheJob(t *testing.T) {
-	f := newFakeBackups(t)
+func TestDumpStopsWhenBackupEndsTheJob(t *testing.T) {
+	f := newFakeBackup(t)
 	agent, _, _ := jobAgent(t, f, map[string]string{"DATABASE_URL": "postgres://app@db/app"})
 	agent.pgDump, _ = fakePgDump(t, "echo partial > \"$file\"; exec sleep 30")
 	agent.heartbeat = 20 * time.Millisecond
@@ -374,7 +374,7 @@ func TestDumpStopsWhenBackupsEndsTheJob(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	f := newFakeBackups(t)
+	f := newFakeBackup(t)
 	agent, _, _ := testAgent(t, f, map[string]string{"DATABASE_URL": "postgres://app:pw@db/app"})
 	writeFiles(t, agent.cfg.DataDir, map[string]string{"files/a": "a"})
 	fixture := filepath.Join(t.TempDir(), "fixture")
@@ -389,7 +389,7 @@ cp `+fixture+` "$file"`)
 		t.Errorf("exit %d:\n%s", code, out.String())
 	}
 	for _, want := range []string{"ok       Volumes in ", ": files\n", "ok       Volume files: 1 file, 1 byte.\n", "ok       pg_dump (PostgreSQL) 18.7\n", "ok       Database: answers (PostgreSQL 18.7).\n",
-		`ok       Backups: answers, as the source "Handbook"; the agent asks every 30 s.`} {
+		`ok       Backup: answers, as the source "Handbook"; the agent asks every 30 s.`} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in:\n%s", want, out.String())
 		}

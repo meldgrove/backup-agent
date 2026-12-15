@@ -26,10 +26,10 @@ type Config struct {
 	Version     string // the agent's own version (APP_VERSION of the image)
 }
 
-// tokenPattern: what Backups shows once when an admin adds the source.
+// tokenPattern: what Backup shows once when an admin adds the source.
 var tokenPattern = regexp.MustCompile(`^mgb_[A-Za-z0-9_-]{43}$`)
 
-// secretNamePattern is one name in APP_SECRETS; Backups takes the same, and
+// secretNamePattern is one name in APP_SECRETS; Backup takes the same, and
 // at most maxAppSecrets of them.
 var secretNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,99}$`)
 
@@ -64,17 +64,17 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		u, err := url.Parse(c.URL)
 		switch {
 		case err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "":
-			return c, errors.New("BACKUP_URL must be the address of Meldgrove Backups, such as https://backups.example.org.")
+			return c, errors.New("BACKUP_URL must be the address of Meldgrove Backup, such as https://backup.example.org.")
 		case u.User != nil:
 			return c, errors.New("BACKUP_URL must not contain a user or password; the agent signs in with BACKUP_TOKEN.")
 		case u.RawQuery != "" || u.Fragment != "":
 			return c, errors.New("BACKUP_URL must not contain a query or fragment, such as ?a=b or #top.")
 		}
 		if c.Token == "" {
-			return c, errors.New("Set BACKUP_TOKEN to the token that Backups showed when the app was added as a source.")
+			return c, errors.New("Set BACKUP_TOKEN to the token that Backup showed when the app was added as a source.")
 		}
 		if !tokenPattern.MatchString(c.Token) {
-			return c, errors.New("BACKUP_TOKEN is not a token of Meldgrove Backups: it starts with mgb_ and has 47 characters, without spaces or quotes.")
+			return c, errors.New("BACKUP_TOKEN is not a token of Meldgrove Backup: it starts with mgb_ and has 47 characters, without spaces or quotes.")
 		}
 	}
 	if c.DatabaseURL != "" && !isPostgresURL(c.DatabaseURL) {
@@ -120,7 +120,7 @@ func parseAppSecrets(value string) ([]string, error) {
 	return names, nil
 }
 
-// Secrets are the values that never reach a log or Backups: the token, the
+// Secrets are the values that never reach a log or Backup: the token, the
 // database URL and its password, longest first.
 func (c Config) Secrets() []string {
 	var secrets []string

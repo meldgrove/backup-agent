@@ -16,9 +16,9 @@ import (
 
 // Check tests what a backup needs and prints one line per item: the
 // volumes (each walked, its files opened but not read), the temporary
-// folder, pg_dump, the database and Backups. It returns 1 when anything is
+// folder, pg_dump, the database and Backup. It returns 1 when anything is
 // wrong. It runs no job: it polls with "check": true, and fails a job that
-// a Backups hands out anyway.
+// the Backup server hands out anyway.
 func (a *Agent) Check(ctx context.Context, out io.Writer) int {
 	problems := 0
 	line := func(label, text string) {
@@ -84,9 +84,9 @@ func (a *Agent) Check(ctx context.Context, out io.Writer) int {
 	}
 
 	if a.cfg.URL == "" {
-		line("note", "Backups: BACKUP_URL is empty; the agent stays idle.")
+		line("note", "Backup: BACKUP_URL is empty; the agent stays idle.")
 	} else {
-		line(a.checkBackups(ctx))
+		line(a.checkBackup(ctx))
 	}
 	if problems > 0 {
 		return 1
@@ -158,17 +158,17 @@ func (a *Agent) checkDatabase(ctx context.Context) (string, string) {
 	return "ok", "Database: answers."
 }
 
-// checkBackups polls once.
-func (a *Agent) checkBackups(ctx context.Context) (string, string) {
+// checkBackup polls once.
+func (a *Agent) checkBackup(ctx context.Context) (string, string) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	answer, err := a.client.Poll(ctx, a.pollRequest(true))
 	if err != nil {
-		return "problem", fmt.Sprintf("Backups at %s: %v", a.cfg.URL, err)
+		return "problem", fmt.Sprintf("Backup at %s: %v", a.cfg.URL, err)
 	}
-	text := fmt.Sprintf("Backups: answers, as the source %q; the agent asks every %d s.", answer.Source.Name, answer.PollSeconds)
+	text := fmt.Sprintf("Backup: answers, as the source %q; the agent asks every %d s.", answer.Source.Name, answer.PollSeconds)
 	if answer.Job != nil {
-		// A Backups that does not know "check" handed out a job; the next
+		// A Backup server that does not know "check" handed out a job; the next
 		// planned run backs up.
 		_ = a.client.Fail(ctx, answer.Job.ID, "The check command of the agent took this job; it runs no backups.")
 		text += " It handed out a job, which the check reported as failed."

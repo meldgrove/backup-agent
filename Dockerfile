@@ -14,7 +14,7 @@ COPY --from=build /backup-agent /usr/local/bin/backup-agent
 # nobody: reads the volumes (mounted read-only) and writes only the dump to
 # BACKUP_TMP_DIR (/tmp). It opens no port.
 USER 65534:65534
-# Set by the Release workflow; the agent reports it to Backups.
+# Set by the Release workflow; the agent reports it to Backup.
 ARG APP_VERSION=""
 ENV APP_VERSION=${APP_VERSION}
 ENTRYPOINT ["/usr/local/bin/backup-agent"]

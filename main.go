@@ -1,5 +1,5 @@
 // Meldgrove Backup Agent: a sidecar of a self-hosted Meldgrove app. It asks
-// Meldgrove Backups over HTTPS for jobs and, for each, sends one tar archive
+// Meldgrove Backup over HTTPS for jobs and, for each, sends one tar archive
 // of the app's database (pg_dump) and its volumes, in parts. dump-database
 // writes only the database to stdout. It opens no port and restores
 // nothing. See README.md.
@@ -16,8 +16,8 @@ import (
 )
 
 const usage = `Usage: backup-agent [command]
-  (none)          ask Meldgrove Backups for jobs and run them
-  check           check the settings, the volumes, pg_dump, the database and Backups
+  (none)          ask Meldgrove Backup for jobs and run them
+  check           check the settings, the volumes, pg_dump, the database and Backup
   dump-database   write a dump of DATABASE_URL to stdout (pg_dump, custom format)
   version         print the agent's version`
 

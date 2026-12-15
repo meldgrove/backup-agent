@@ -21,9 +21,9 @@ import (
 
 const testToken = "mgb_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"
 
-// fakeBackups is Meldgrove Backups as far as the agent protocol goes. faults
+// fakeBackup is Meldgrove Backup as far as the agent protocol goes. faults
 // change the answers to a part, once each, in order.
-type fakeBackups struct {
+type fakeBackup struct {
 	t      *testing.T
 	server *httptest.Server
 	mu     sync.Mutex
@@ -49,15 +49,15 @@ type fakeBackups struct {
 	partSeen chan struct{}
 }
 
-func newFakeBackups(t *testing.T) *fakeBackups {
-	f := &fakeBackups{t: t, pollSeconds: 30, faults: map[int][]string{}, attempts: map[int]int{},
+func newFakeBackup(t *testing.T) *fakeBackup {
+	f := &fakeBackup{t: t, pollSeconds: 30, faults: map[int][]string{}, attempts: map[int]int{},
 		completeStatus: http.StatusAccepted, progressStatus: http.StatusNoContent, partSeen: make(chan struct{})}
 	f.server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.server.Close)
 	return f
 }
 
-func (f *fakeBackups) fail(w http.ResponseWriter, status int, code string, extra map[string]any) {
+func (f *fakeBackup) fail(w http.ResponseWriter, status int, code string, extra map[string]any) {
 	body := map[string]any{"code": code, "message": "fake: " + code}
 	for k, v := range extra {
 		body[k] = v
@@ -67,7 +67,7 @@ func (f *fakeBackups) fail(w http.ResponseWriter, status int, code string, extra
 	json.NewEncoder(w).Encode(map[string]any{"error": body})
 }
 
-func (f *fakeBackups) serve(w http.ResponseWriter, r *http.Request) {
+func (f *fakeBackup) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Authorization") != "Bearer "+testToken {
 		f.fail(w, http.StatusUnauthorized, "unauthorized", nil)
 		return
@@ -92,7 +92,7 @@ func (f *fakeBackups) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (f *fakeBackups) poll(w http.ResponseWriter, r *http.Request) {
+func (f *fakeBackup) poll(w http.ResponseWriter, r *http.Request) {
 	var request PollRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		f.t.Errorf("poll body: %v", err)
@@ -108,7 +108,7 @@ func (f *fakeBackups) poll(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(answer)
 }
 
-func (f *fakeBackups) part(w http.ResponseWriter, r *http.Request, jobID string, n int) {
+func (f *fakeBackup) part(w http.ResponseWriter, r *http.Request, jobID string, n int) {
 	f.mu.Lock()
 	f.attempts[n]++
 	fault := ""
@@ -177,7 +177,7 @@ func (f *fakeBackups) part(w http.ResponseWriter, r *http.Request, jobID string,
 	}
 }
 
-func (f *fakeBackups) jobCall(w http.ResponseWriter, r *http.Request, call string) {
+func (f *fakeBackup) jobCall(w http.ResponseWriter, r *http.Request, call string) {
 	switch call {
 	case "complete":
 		var totals Totals
@@ -231,7 +231,7 @@ func (b *lockedBuffer) String() string {
 
 // testAgent is an agent against f (nil: idle) whose waits between attempts
 // return at once and are recorded.
-func testAgent(t *testing.T, f *fakeBackups, env map[string]string) (*Agent, *lockedBuffer, *[]time.Duration) {
+func testAgent(t *testing.T, f *fakeBackup, env map[string]string) (*Agent, *lockedBuffer, *[]time.Duration) {
 	t.Helper()
 	settings := map[string]string{"BACKUP_DATA_DIR": t.TempDir(), "BACKUP_TMP_DIR": t.TempDir(), "APP_NAME": "handbook",
 		"APP_IMAGE": "ghcr.io/meldgrove/handbook:0.3.1", "APP_VERSION": "0.1.0"}
