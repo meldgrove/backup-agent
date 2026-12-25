@@ -46,7 +46,7 @@ jobs:
       id-token: write # sign the attestation
       attestations: write
       artifact-metadata: write
-    uses: meldgrove/.github/.github/workflows/release.yml@59d337a835dc775663d1efe39867e9c257fe7c48 # v1.3.0
+    uses: meldgrove/.github/.github/workflows/release.yml@f7e98678028626b5da19ab41ca87fd25b1d990ba # v1.4.0
     with:
       bump: ${{ inputs.bump || 'patch' }}
       candidate: ${{ inputs.candidate || false }}
